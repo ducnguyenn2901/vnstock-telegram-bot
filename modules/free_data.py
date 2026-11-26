@@ -166,7 +166,7 @@ class _EquityMarket:
             except Exception as e:
                 logger.debug(f"{name} OHLCV lỗi cho {self.symbol}: {e}")
 
-        if not is_index:
+        if not is_index and (len(self.symbol) == 3 or self.symbol.startswith(("FUE", "E1V"))):
             try:
                 df = _fetch_ohlcv_yfinance(self.symbol, start, end)
                 if df is not None and not df.empty:

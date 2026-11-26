@@ -215,7 +215,10 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Xử lý sự kiện khi người dùng bấm vào các nút Inline Keyboard."""
     query = update.callback_query
-    await query.answer()
+    try:
+        await query.answer()
+    except Exception:
+        pass
     
     data = query.data
     if ":" not in data:

@@ -39,7 +39,10 @@ DATABASE_URL = os.getenv("DATABASE_URL", "")
 # Khởi tạo API Key cho vnstock nếu có
 if VNSTOCK_API_KEY and VNSTOCK_API_KEY != "YOUR_TELEGRAM_BOT_TOKEN_HERE":
     try:
-        from vnstock.core import setup_api_key
+        try:
+            from vnstock import setup_api_key
+        except ImportError:
+            from vnstock.core import setup_api_key
         setup_api_key(VNSTOCK_API_KEY)
         logger.info("Đã nạp Vnstock API Key thành công.")
     except Exception as e:

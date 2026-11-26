@@ -1,6 +1,5 @@
---extra-index-url https://vnstocks.com/api/simple
-vnstock>=4.0.6
-vnai>=2.5.7
+--extra-index-url https://vnstocks.com/api/packages
+vnstock==5.2.2
 python-telegram-bot[job-queue]>=21.0
 python-dotenv>=1.0.0
 pandas>=2.0.0
@@ -13,6 +12,5 @@ requests>=2.30.0
 httpx>=0.27.0
 SQLAlchemy>=2.0.0
 psycopg2-binary>=2.9.0
-yfinance>=0.2.0
-
+yfinance>=0.2.0
 supabase>=2.3.0

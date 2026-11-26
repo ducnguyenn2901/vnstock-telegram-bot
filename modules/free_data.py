@@ -382,10 +382,62 @@ class Fundamental:
 
 
 class Fund:
-    """Giao diện tương thích vnstock.Fund."""
+    """Giao diện tương thích vnstock.Fund lấy dữ liệu CCQ mở từ Fmarket Public API."""
 
     def listing(self) -> pd.DataFrame:
-        return pd.DataFrame()
+        try:
+            url = "https://api.fmarket.vn/res/products/filter"
+            payload = {
+                "types": ["NEW_FUND", "TRADING_FUND"],
+                "issuerIds": [],
+                "sortOrder": "DESC",
+                "sortField": "navTo12Months",
+                "page": 1,
+                "pageSize": 100,
+                "isIpo": False,
+                "fundAssetTypes": [],
+                "bondRemainPeriods": [],
+                "searchField": "",
+                "isBuyByReward": False,
+                "thirdAppIds": [],
+            }
+            r = requests.post(
+                url,
+                json=payload,
+                headers={**_HEADERS, "Content-Type": "application/json"},
+                timeout=12,
+            )
+            r.raise_for_status()
+            rows = (r.json().get("data") or {}).get("rows") or []
+            parsed = []
+            for row in rows:
+                owner = row.get("owner") or {}
+                asset_type = row.get("dataFundAssetType") or {}
+                nav_change = row.get("productNavChange") or {}
+                upd_ms = nav_change.get("updateAt") or row.get("updateAt")
+                upd_str = ""
+                if upd_ms:
+                    try:
+                        upd_str = datetime.datetime.fromtimestamp(int(upd_ms) / 1000).strftime("%Y-%m-%d")
+                    except (ValueError, TypeError, OSError):
+                        upd_str = str(upd_ms)
+                parsed.append({
+                    "short_name": row.get("shortName") or row.get("code", ""),
+                    "name": row.get("name", ""),
+                    "fund_type": asset_type.get("name") or row.get("fundType", ""),
+                    "fund_owner_name": owner.get("name", ""),
+                    "nav": _to_float(row.get("nav"), 0.0),
+                    "nav_change_1m": _to_float(nav_change.get("navTo1Months"), 0.0),
+                    "nav_change_3m": _to_float(nav_change.get("navTo3Months"), 0.0),
+                    "nav_change_6m": _to_float(nav_change.get("navTo6Months"), 0.0),
+                    "nav_change_12m": _to_float(nav_change.get("navTo12Months"), 0.0),
+                    "nav_change_last_year": _to_float(nav_change.get("navToLastYear"), 0.0),
+                    "nav_update_at": upd_str,
+                })
+            return pd.DataFrame(parsed)
+        except Exception as e:
+            logger.error(f"Fmarket Fund.listing lỗi: {e}")
+            return pd.DataFrame()
 
 
 class Retail:

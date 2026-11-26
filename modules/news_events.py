@@ -5,7 +5,7 @@ Thu thập tin tức báo chí mới nhất và sự kiện doanh nghiệp.
 """
 
 import logging
-import vnstock
+from modules import free_data as vnstock
 
 logger = logging.getLogger("NewsEvents")
 

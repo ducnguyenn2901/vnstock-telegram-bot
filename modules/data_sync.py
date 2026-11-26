@@ -1,7 +1,7 @@
 import logging
 import asyncio
 import pandas as pd
-import vnstock
+from modules import free_data as vnstock
 import datetime
 import database as db
 

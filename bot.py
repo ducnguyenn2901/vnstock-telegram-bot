@@ -14,6 +14,33 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+def start_health_check_server():
+    """Khởi động web server mini để Render nhận diện port ngay lập tức trước khi import thư viện nặng."""
+    import threading
+    from http.server import HTTPServer, BaseHTTPRequestHandler
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"Vnstock Telegram Bot is running 24/7!")
+
+        def log_message(self, format, *args):
+            pass  # Ẩn log ping định kỳ để terminal gọn gàng
+
+    port = int(os.environ.get("PORT", 8080))
+    try:
+        server = HTTPServer(("0.0.0.0", port), HealthHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        print(f"🌐 Đã mở cổng Health Check Server trên PORT: {port}", flush=True)
+    except Exception as e:
+        print(f"⚠️ Không thể mở port web: {e}", flush=True)
+
+if __name__ == "__main__":
+    start_health_check_server()
+
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.ext import (
@@ -462,30 +489,6 @@ async def sync_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Chạy task nền
     asyncio.create_task(run_sync_task())
 
-def start_health_check_server():
-    """Khởi động web server mini để Render nhận diện port và duy trì kết nối."""
-    import threading
-    from http.server import HTTPServer, BaseHTTPRequestHandler
-    
-    class HealthHandler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            self.send_header("Content-type", "text/plain; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(b"Vnstock Telegram Bot is running 24/7!")
-            
-        def log_message(self, format, *args):
-            pass  # Ẩn log ping định kỳ để terminal gọn gàng
-            
-    port = int(os.environ.get("PORT", 8080))
-    try:
-        server = HTTPServer(("0.0.0.0", port), HealthHandler)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        print(f"🌐 Đã mở cổng Health Check Server trên PORT: {port}")
-    except Exception as e:
-        print(f"⚠️ Không thể mở port web: {e}")
-
 from modules.intraday_scanner import run_scanner_job, scanner_command
 from daily_forward_runner import run_t0, run_t1, run_t3
 
@@ -529,9 +532,6 @@ def main():
     if not token or token == "YOUR_TELEGRAM_BOT_TOKEN_HERE":
         print("❌ CHƯA CẤU HÌNH TELEGRAM_BOT_TOKEN!")
         return
-        
-    # Chạy Web Server nền nếu đang chạy trên Cloud (như Render)
-    start_health_check_server()
         
     print("🚀 Đang khởi động Vnstock Telegram Bot...")
     app = Application.builder().token(token).build()

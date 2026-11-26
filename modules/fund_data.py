@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
-import vnstock
+from modules import free_data as vnstock
 import pandas as pd
 from datetime import datetime, timedelta
 

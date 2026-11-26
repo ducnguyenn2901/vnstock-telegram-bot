@@ -2,7 +2,7 @@ import logging
 from telegram import Update
 from telegram.ext import ContextTypes
 import database as db
-import vnstock
+from modules import free_data as vnstock
 import pandas as pd
 import config
 

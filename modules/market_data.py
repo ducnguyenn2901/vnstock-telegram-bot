@@ -5,7 +5,7 @@ Bảng giá tức thời, biên độ giá trần/sàn/tham chiếu, khối lư�
 """
 
 import logging
-import vnstock
+from modules import free_data as vnstock
 from config import format_number, format_percent, format_currency_vn
 
 logger = logging.getLogger("MarketData")

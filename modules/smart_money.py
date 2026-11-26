@@ -1,5 +1,5 @@
 import logging
-import vnstock
+from modules import free_data as vnstock
 import pandas as pd
 import config
 

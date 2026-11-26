@@ -5,7 +5,7 @@ Trích xuất các chỉ số tài chính quan trọng: P/E, P/B, ROE, ROA, EPS,
 """
 
 import logging
-import vnstock
+from modules import free_data as vnstock
 from config import format_number, format_percent
 
 logger = logging.getLogger("FundamentalData")

@@ -2,7 +2,7 @@ import logging
 from telegram.ext import ContextTypes
 from sqlalchemy import text
 import database as db
-import vnstock
+from modules import free_data as vnstock
 import pandas as pd
 import config
 

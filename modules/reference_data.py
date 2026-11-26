@@ -5,7 +5,7 @@ Trích xuất thông tin niêm yết, vốn điều lệ, ban lãnh đạo và c
 """
 
 import logging
-import vnstock
+from modules import free_data as vnstock
 from config import format_number, format_percent
 
 logger = logging.getLogger("ReferenceData")

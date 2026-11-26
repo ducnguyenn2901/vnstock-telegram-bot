@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from matplotlib.patches import Rectangle
-import vnstock
+from modules import free_data as vnstock
 
 logger = logging.getLogger("ChartGenerator")
 

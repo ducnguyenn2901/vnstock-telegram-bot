@@ -7,7 +7,7 @@ Sức khỏe thị trường (VNINDEX, xu hướng, thanh khoản), tỷ giá ng
 import logging
 import datetime
 import pandas as pd
-import vnstock
+from modules import free_data as vnstock
 from config import format_number, format_percent, format_currency_vn
 
 logger = logging.getLogger("MacroData")

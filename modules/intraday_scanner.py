@@ -4,7 +4,7 @@ import datetime
 import pandas as pd
 from telegram import Update
 from telegram.ext import ContextTypes
-import vnstock
+from modules import free_data as vnstock
 import config
 
 logger = logging.getLogger("IntradayScanner")

@@ -8,7 +8,7 @@ import logging
 import datetime
 import pandas as pd
 import numpy as np
-import vnstock
+from modules import free_data as vnstock
 from config import format_number
 
 logger = logging.getLogger("TechnicalAnalysis")

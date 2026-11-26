@@ -36,17 +36,9 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID", "1021481711")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
-# Khởi tạo API Key cho vnstock nếu có
+# Chế độ dữ liệu miễn phí (SSI / DNSE / VPS / yfinance) — không cần Vnstock license key
 if VNSTOCK_API_KEY and VNSTOCK_API_KEY != "YOUR_TELEGRAM_BOT_TOKEN_HERE":
-    try:
-        try:
-            from vnstock import setup_api_key
-        except ImportError:
-            from vnstock.core import setup_api_key
-        setup_api_key(VNSTOCK_API_KEY)
-        logger.info("Đã nạp Vnstock API Key thành công.")
-    except Exception as e:
-        logger.warning(f"Không thể khởi tạo Vnstock API Key tự động: {e}")
+    logger.info("Bot đang chạy ở chế độ nguồn dữ liệu công khai miễn phí (SSI/DNSE/VPS/yfinance).")
 
 def format_number(val, decimals=2, default="N/A"):
     """Định dạng số thực với dấu phẩy ngăn cách hàng nghìn."""

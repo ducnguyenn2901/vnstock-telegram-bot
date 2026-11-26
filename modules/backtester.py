@@ -58,7 +58,7 @@ def run_backtest(symbol: str, strategy: str) -> dict:
         start_date = (datetime.date.today() - datetime.timedelta(days=365 * 4)).strftime("%Y-%m-%d")
         
         try:
-            import vnstock
+            from modules import free_data as vnstock
             mkt = vnstock.Market()
             df = mkt.equity(symbol).ohlcv(start=start_date, end=end_date)
         except Exception as e:

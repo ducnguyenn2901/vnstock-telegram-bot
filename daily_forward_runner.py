@@ -17,7 +17,7 @@ from modules.paper_trading_logger import (
     log_signal_t0, update_entry_t1, update_actual_t3, 
     check_t0_exists, get_pending_t1, get_pending_t3
 )
-import vnstock
+from modules import free_data as vnstock
 
 # Cấu hình Logging
 if not os.path.exists('logs'):

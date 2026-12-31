@@ -1,5 +1,6 @@
 import logging
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import config
 from modules.reference_data import get_reference_data
 from modules.market_data import get_market_quote
@@ -9,8 +10,8 @@ from modules.valuation_stats import get_valuation_and_stats
 
 logger = logging.getLogger("AIAssistant")
 
-# Model ID cho Gemini 4 Hydrogen
-GEMINI_MODEL = "gemini-4-hydrogen"
+
+GEMINI_MODEL = "gemini-helium"
 
 # Khởi tạo Gemini
 if config.GEMINI_API_KEY:

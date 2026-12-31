@@ -10,7 +10,7 @@ from modules.valuation_stats import get_valuation_and_stats
 
 logger = logging.getLogger("AIAssistant")
 
-GEMINI_MODEL = "gemini-helium"
+GEMINI_MODEL = getattr(config, "GEMINI_MODEL", "gemini-helium")
 
 # Khởi tạo Gemini
 API_KEY = (getattr(config, "GEMINI_API_KEY", "") or "").strip()
@@ -30,9 +30,17 @@ def _format_dict_for_prompt(title, data):
     return text + "\n"
 
 
+def _extract_response_text(response) -> str:
+    """Lấy text an toàn từ response của Gemini."""
+    text = getattr(response, "text", None)
+    if text:
+        return text.strip()
+    return "⚠️ AI không trả về nội dung (có thể do bộ lọc an toàn hoặc phản hồi rỗng)."
+
+
 def get_ai_evaluation(symbol: str) -> str:
     """Thu thập toàn bộ thông tin mã cổ phiếu và yêu cầu AI phân tích."""
-    if not config.GEMINI_API_KEY:
+    if not client:
         return "❌ Tính năng AI chưa được cấu hình (Thiếu GEMINI_API_KEY). Hãy cấu hình trong file .env."
 
     symbol = symbol.upper()
@@ -66,10 +74,12 @@ def get_ai_evaluation(symbol: str) -> str:
             "Định dạng trả về: Sử dụng định dạng văn bản bình thường, có thể dùng emoji."
         )
 
-        model = genai.GenerativeModel(GEMINI_MODEL)
-        response = model.generate_content(prompt)
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+        )
 
-        return response.text
+        return _extract_response_text(response)
 
     except Exception as e:
         logger.error(f"Lỗi khi gọi AI phân tích {symbol}: {e}")
@@ -78,7 +88,7 @@ def get_ai_evaluation(symbol: str) -> str:
 
 def chat_with_ai(user_message: str, user_id: int = None) -> str:
     """Cho phép chat tự do với AI có bộ nhớ (Memory)."""
-    if not config.GEMINI_API_KEY:
+    if not client:
         return "❌ Tính năng AI chưa được cấu hình. (Thiếu GEMINI_API_KEY)"
 
     try:
@@ -91,11 +101,6 @@ def chat_with_ai(user_message: str, user_id: int = None) -> str:
             "Nhớ xem lại lịch sử trò chuyện để hiểu bối cảnh và danh mục của người dùng nếu họ đề cập đến."
         )
 
-        model = genai.GenerativeModel(
-            GEMINI_MODEL,
-            system_instruction=system_prompt,
-        )
-
         history_formatted = []
         if user_id:
             try:
@@ -103,19 +108,27 @@ def chat_with_ai(user_message: str, user_id: int = None) -> str:
                 for row in raw_history:
                     role = row["role"]
                     # Gemini expects 'user' or 'model'
-                    if role not in ["user", "model"]:
+                    if role not in ("user", "model"):
                         role = "user"
-                    history_formatted.append({
-                        "role": role,
-                        "parts": [row["content"]],
-                    })
+                    history_formatted.append(
+                        types.Content(
+                            role=role,
+                            parts=[types.Part.from_text(text=str(row["content"]))],
+                        )
+                    )
             except Exception as db_e:
                 logger.error(f"Lỗi đọc lịch sử chat: {db_e}")
 
         # Khởi tạo phiên chat với bộ nhớ
-        chat = model.start_chat(history=history_formatted)
+        chat = client.chats.create(
+            model=GEMINI_MODEL,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+            ),
+            history=history_formatted,
+        )
         response = chat.send_message(user_message)
-        reply = response.text
+        reply = _extract_response_text(response)
 
         # Lưu vào lịch sử
         if user_id:
@@ -133,7 +146,7 @@ def chat_with_ai(user_message: str, user_id: int = None) -> str:
 
 def evaluate_portfolio(portfolio_str: str) -> str:
     """Đánh giá toàn bộ danh mục của người dùng."""
-    if not config.GEMINI_API_KEY:
+    if not client:
         return "❌ Tính năng AI chưa được cấu hình. (Thiếu GEMINI_API_KEY)"
 
     try:
@@ -146,22 +159,91 @@ def evaluate_portfolio(portfolio_str: str) -> str:
 
         prompt = f"Đây là danh mục hiện tại của tôi:\n\n{portfolio_str}\n\nHãy tư vấn giúp tôi!"
 
-        model = genai.GenerativeModel(
-            GEMINI_MODEL,
-            system_instruction=system_prompt,
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+            ),
         )
-        response = model.generate_content(prompt)
-        return response.text
+        return _extract_response_text(response)
     except Exception as e:
         logger.error(f"Lỗi AI Portfolio: {e}")
         return "❌ Có lỗi xảy ra khi AI phân tích danh mục."
 
 
-def summarize_market_news() -> str:
+def summarize_market_news(max_per_symbol: int = 3) -> str:
+    """Cào tin tức từ các nhóm ngành trụ cột để tổng hợp Bản tin toàn thị trường."""
+    from modules.news_events import get_company_news
+
+    if not client:
+        return "❌ Tính năng AI chưa được cấu hình. (Thiếu GEMINI_API_KEY)"
+
+    # Danh sách mã đại diện cho các nhóm ngành chính trên thị trường
+    sector_symbols = {
+        "Ngân hàng": ["VCB", "TCB", "MBB"],
+        "Chứng khoán": ["SSI", "VND"],
+        "Thép & Vật liệu": ["HPG", "HSG"],
+        "Bất động sản": ["VHM", "VIC", "NVL"],
+        "Bán lẻ & Công nghệ": ["FPT", "MWG"],
+        "Dầu khí & Năng lượng": ["GAS", "PVS", "POW"],
+        "Tiêu dùng": ["VNM", "MSN"],
+    }
+
+    try:
+        news_text = ""
+        seen_titles = set()
+
+        for sector, symbols in sector_symbols.items():
+            sector_items = []
+            for sym in symbols:
+                res = get_company_news(sym)
+                if not res or not res.get("success"):
+                    continue
+
+                count = 0
+                for item in res.get("news", []):
+                    title = (item.get("title") or "").strip()
+                    time_str = (item.get("time") or "").strip()
+                    if not title or title.lower() in seen_titles:
+                        continue
+
+                    seen_titles.add(title.lower())
+                    sector_items.append(f"- [{sym}] {title} ({time_str})")
+                    count += 1
+                    if count >= max_per_symbol:
+                        break
+
+            if sector_items:
+                news_text += f"\n--- {sector.upper()} ---\n" + "\n".join(sector_items) + "\n"
+
+        if not news_text.strip():
+            return "Không có tin tức mới để tổng hợp."
+
+        system_prompt = (
+            "Bạn là Biên tập viên Tài chính kỳ cựu. Người dùng cung cấp tin tức tổng hợp từ các "
+            "nhóm ngành trụ cột của thị trường chứng khoán Việt Nam. Hãy viết một Bản Tin Thị Trường "
+            "(khoảng 200-300 từ), trình bày rõ ràng, dễ đọc trên Telegram, gồm:\n"
+            "1. Điểm nhấn nổi bật theo từng nhóm ngành có tin quan trọng.\n"
+            "2. Bức tranh xu hướng chung của toàn thị trường.\n"
+            "3. Lưu ý ngắn gọn cho nhà đầu tư."
+        )
+
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=f"Tin tức tổng hợp toàn thị trường:\n{news_text}",
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+            ),
+        )
+        return _extract_response_text(response)
+    except Exception as e:
+        logger.error(f"Lỗi AI News: {e}")
+        return "❌ Có lỗi xảy ra khi AI tổng hợp tin tức."
     """Cào tin tức từ các mã trụ cột để tổng hợp Bản tin Sáng."""
     from modules.news_events import get_company_news
 
-    if not config.GEMINI_API_KEY:
+    if not client:
         return "❌ Tính năng AI chưa được cấu hình. (Thiếu GEMINI_API_KEY)"
 
     try:
@@ -183,12 +265,14 @@ def summarize_market_news() -> str:
             "bao gồm: Điểm nhấn thị trường, Xu hướng chung, và Lưu ý cho nhà đầu tư."
         )
 
-        model = genai.GenerativeModel(
-            GEMINI_MODEL,
-            system_instruction=system_prompt,
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=f"Tin tức tổng hợp:\n{news_text}",
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+            ),
         )
-        response = model.generate_content(f"Tin tức tổng hợp:\n{news_text}")
-        return response.text
+        return _extract_response_text(response)
     except Exception as e:
         logger.error(f"Lỗi AI News: {e}")
         return "❌ Có lỗi xảy ra khi AI tổng hợp tin tức."

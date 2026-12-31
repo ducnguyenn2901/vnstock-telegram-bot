@@ -10,13 +10,13 @@ from modules.valuation_stats import get_valuation_and_stats
 
 logger = logging.getLogger("AIAssistant")
 
-
 GEMINI_MODEL = "gemini-helium"
 
 # Khởi tạo Gemini
-if config.GEMINI_API_KEY:
-    genai.configure(api_key=config.GEMINI_API_KEY)
-else:
+API_KEY = (getattr(config, "GEMINI_API_KEY", "") or "").strip()
+client = genai.Client(api_key=API_KEY) if API_KEY else None
+
+if not client:
     logger.warning("Chưa cấu hình GEMINI_API_KEY. Tính năng AI sẽ không hoạt động.")
 
 
